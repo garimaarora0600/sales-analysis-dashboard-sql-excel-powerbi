@@ -9,6 +9,7 @@
 -- qauntity/total_quantity *100 by country
  
  -- 1. Which categories contribute the most to overall sales?
+ -- What percentage of the company's total revenue comes from each product category?
 with category_sales as(
 select 
 p.category,
@@ -27,8 +28,7 @@ from category_sales
 )
 
 select *,
-concat(
-round((total_sales/overall_sales)*100,2),'%' )as percentage_total
+round((total_sales/overall_sales)*100,2) as percentage_total
 from overall_category_sales
 order by percentage_total desc;
 
@@ -41,6 +41,7 @@ order by percentage_total desc;
 
 
 -- 2. ORDERS CONTRIBUTION BY PRODUCT
+-- Which products appear most frequently in customer orders 
 with total_orders as 
 (
 select fs.product_key,p.product_name,
@@ -49,26 +50,24 @@ from fact_sales as fs
 left join dim_products as p
 on fs.product_key = p.product_key
 group by fs.product_key, p.product_name
-),
-overall_orders as 
-(select product_key, product_name, total_orders,
-sum(total_orders) over() as overall_orders
-from total_orders)
-select product_key, product_name,
-concat(
-round((total_orders/overall_orders)*100,2),'%' )as percentage_total
-from overall_orders
+)
+select product_key, product_name, total_orders,
+round(total_orders*100.0/
+(select count(distinct order_number) from fact_sales),2) as percentage_total
+from total_orders
 order by total_orders desc;
 
 -- Key Insights:
--- • Accessories products contribute the highest share of total orders across the business.
--- • Water Bottle - 30 oz. is the most frequently ordered product, contributing over 7% of total orders.
--- • Premium bicycle products drive revenue, while accessory products drive purchase frequency.
--- • The business shows strong recurring demand for low-cost accessory products such as tire tubes, helmets, and patch kits.
-
+/*
+1. Water Bottle - 30 oz. appeared in 4,244 orders, representing 15.34% of all company orders.
+2. Patch kits and tire tubes also had high order penetration, indicating frequent demand for several accessory products.
+3. Several accessory products appeared more frequently in orders than individual bicycle models.
+.4 This creates an opportunity to investigate cross-selling and product bundling strategies.
+*/
 
 
 -- 3. PRODUCT CONTRTIBUTION TO SALES
+-- which individual products contribute most to the company's overall revenue
 with product_sales as(
 select 
 fs.product_key,
@@ -90,8 +89,7 @@ from product_sales
 ) 
 
 select *,
-concat(
-round((total_sales/overall_sales)*100,2),'%' )as percentage_total
+round((total_sales/overall_sales)*100,2) as percentage_total
 from overall_product_sales
 order by percentage_total desc;
 
@@ -100,3 +98,4 @@ order by percentage_total desc;
 -- • Revenue is heavily concentrated among a limited number of premium bicycle products.
 -- • Top-performing products mainly belong to the Bikes category, reinforcing Bikes as the primary business revenue driver.
 -- • Multiple variants of Mountain-200 and Road-150 products consistently appear among top-selling products, indicating strong customer demand for these product lines.
+

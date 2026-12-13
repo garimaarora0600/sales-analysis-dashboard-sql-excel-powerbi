@@ -18,7 +18,7 @@ Highlights:
        - average order revenue (AOR)
        - average monthly revenue
 */
-CREATE VIEW report_products as
+CREATE VIEW report_products_latest as
 with base_query as (
 /*--------------------------------------------------------------------------------------------------
 1. BASE QUERY : Retrives core columns from tables
@@ -47,11 +47,14 @@ product_key,
 product_name,
 category, 
 subcategory,
+max(cost) as product_cost,
 count(distinct order_number) as total_orders,
 sum(sales_amount) as total_revenue,
 sum(quantity) as total_quantity,
 max(clean_order_date) as last_order,
-timestampdiff(month,min(clean_order_date), max(clean_order_date)) as lifespan,
+timestampdiff(month,
+date_format(min(clean_order_date), '%Y-%m-01'),
+date_format(max(clean_order_date),'%Y-%m-01'))+1 as lifespan,
 count(distinct customer_key) as total_customers
 from base_query
 group by product_key, product_name, category, subcategory
@@ -60,6 +63,7 @@ group by product_key, product_name, category, subcategory
 select 
 product_key, 
 product_name,
+product_cost,
 category, 
 subcategory,
 total_orders,
@@ -71,11 +75,10 @@ case when total_revenue < 200000 then 'Low Performer'
 	 when total_revenue between 200000 and 800000 then 'Mid Performer'
      else 'High Performer'
 end as product_segment,
-timestampdiff(month, last_order , curdate()) as recency,
+-- since the dataset contains historical data ending on 28 Jan 2014. better reference date would be the latest sales date in the dataset 
+timestampdiff(month, last_order , (select max(clean_order_date) from fact_sales)) as recency,
 -- calculate average order revenue
-case when total_orders = 0 then 0
-	 else round(total_revenue/total_orders,2)
-end as avg_order_revenue,
+ round(total_revenue/total_orders,2) as avg_order_revenue,
 -- calculate average monthly revenue
 case when lifespan = 0 then total_revenue
 	 else round(total_revenue/lifespan,2)
@@ -84,7 +87,7 @@ from product_aggregation
 order by total_revenue desc;
 
 
-select * from report_products;
+-- select * from report_products;
 
 
 -- Key Insights:

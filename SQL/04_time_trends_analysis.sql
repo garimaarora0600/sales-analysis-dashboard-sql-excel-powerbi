@@ -14,20 +14,23 @@
  sum(quantity) as total_quantity,
  count(distinct customer_key) as total_customers
  from fact_sales
- where clean_order_date is not null and 
- year(clean_order_date) is not null 
+ where clean_order_date is not null 
  group by year(clean_order_date)
  order by order_year;
  
  -- INSIGHTS:-
- -- 1.  Sales peaked significantly in 2013.
- -- 2. 2010 amd 2014 show unsually low sales, indicating incomplete yearly data.
- -- 3. Customer count grew substantially until 2013.
- -- 4. Further validation is needed to confirm data completeness. 
+-- 1. Sales peaked in 2013.
+-- 2. 2010 and 2014 contain partial-year data and are not
+--    directly comparable with complete calendar years.
+-- 3. The number of purchasing customers increased substantially
+--    through 2013.
+-- 4. Further analysis is required to distinguish new customers
+--    from returning customers.
  
  
  -- 2. CHANGE OVER THE MONTHS
- -- result - Through this, we get detailed insight to discover seasonality in our data 
+ -- Yearly analysis tells us revenue declined, but it doesn't tell us when the decline happened.
+ -- result - Through this, we get detailed insight to discover seasonality in our data. 
 select 
  date_format(clean_order_date,'%Y-%m') as month_year,
  sum(sales_amount) as total_sales,
@@ -43,23 +46,24 @@ select
  -- ii. strong growth in sales, quantity, and customers was observed throughout 2013.
  -- iii. peak monthly sales were achieved in Dec-2013.
  -- iv. Higher sales performance was observed during Q4 months (Oct-Dec)
- -- v. Jan-2024 data appears incomplete due to unusually low sales values.
+ -- v. Jan-2014 data appears incomplete due to unusually low sales values.
  
  -- 3. QUARTER-WISE TREND
+ -- Monthly data can fluctuate considerably. Quarterly aggregation helps us understand broader performance patterns.
  with cte as 
-( select *, quarter(clean_order_date) as quarter_month
+( select *, quarter(clean_order_date) as order_quarter
  from fact_sales
  where clean_order_date is not null
  )
  
  select 
- year(clean_order_date) as order_year, quarter_month,
+ year(clean_order_date) as order_year, order_quarter,
  sum(sales_amount) as total_sales,
  count(distinct customer_key) as total_customer,
  sum(quantity) as total_quantity
  from cte
- group by year(clean_order_date),quarter_month
- order by order_year,quarter_month;
+ group by year(clean_order_date),order_quarter
+ order by order_year,order_quarter;
  
  -- Quarter-wise Insights:
 -- • Q4 recorded the highest sales across most years, indicating strong seasonal demand.
@@ -78,17 +82,21 @@ group by year(clean_order_date)
 ),
 total_prev_sales as 
 (select *,
-lag(total_sales,1,total_sales) over(order by order_year) as prev_sales
+lag(total_sales,1) over(order by order_year) as prev_sales
 from total_sales_year_wise)
 
 select order_year, round((total_sales - prev_sales) * 100 / prev_sales, 2) as YOY
 from total_prev_sales;
 
 -- Year-over-Year Insights:
--- • Business sales declined by ~17% in 2012 compared to 2011.
--- • Sales grew significantly in 2013 with ~180% YoY growth.
--- • 2010 and 2014 YoY values are not fully reliable due to partial-year data availability.
-
+-- 1. 2011 shows unusually high growth because 2010 contains
+--    only partial-year data.
+-- 2. Revenue declined by approximately 17.43% in 2012.
+-- 3. Revenue increased by approximately 179.77% in 2013.
+-- 4. 2014 shows an unusually high decline because the dataset
+--    contains only January data.
+-- 5. 2011 and 2014 growth rates are not suitable for direct
+--    full-year performance comparisons.
 
 
 -- ========================================================================
@@ -97,8 +105,16 @@ from total_prev_sales;
 -- ========================================================================
 -- running total sales by year
 -- moving average sales by month
+
+
+select order_year,
+new_customers,
+sum(new_customers) over(order by order_year) as cumulative_unique_customers
+from first_purchase_year 
+order by order_year;
+
 -- 1. TOTAL SALES PER YEAR AND RUNNING TOTAL OF SALES OVER TIME
-with total_month_sales as 
+with total_year_sales as 
 (select 
 year(clean_order_date) as order_Year, 
 sum(sales_amount) as total_sales,
@@ -107,12 +123,29 @@ sum(quantity) as total_quantity
 from fact_sales
 where clean_order_date is not null
 group by year(clean_order_date)
-)
-select order_year, total_sales,
-sum(total_sales) over(order by order_year) as cumulative_sales,
-sum(total_customers) over(order by order_year) as cumulative_customers,
-sum(total_quantity) over(order by order_year) as cumulative_quantity
-from total_month_sales ;
+),
+first_purchase as 
+(select customer_key,
+min(clean_order_date) as first_purchase_date
+from fact_sales
+where clean_order_date is not null
+group by customer_key),
+new_customers_yearly as 
+(select year(first_purchase_date) as order_year,
+count(distinct customer_key) as new_customers
+from first_purchase
+group by year(first_purchase_date))
+
+select s.order_year, s.total_sales,
+sum(s.total_sales) over(order by order_year) as cumulative_sales,
+n.new_customers,
+sum(n.new_customers) over(order by order_year) as cumulative_unique_customers,
+s.total_quantity,
+sum(s.total_quantity) over(order by order_year) as cumulative_quantity
+from total_year_sales as s 
+left join new_customers_yearly as n 
+on s.order_year = n.order_year
+order by s.order_year;
 
 -- Cumulative Analysis Insights:
 -- • Cumulative sales increased significantly over time, especially during 2013.

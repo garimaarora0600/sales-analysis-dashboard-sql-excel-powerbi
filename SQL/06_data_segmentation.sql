@@ -13,13 +13,12 @@
 with products_segments as 
 (
 select 
-product_key, 
-product_key, 
+product_key,  
 product_name,
 cost,
 case when cost < 100 then 'Below 100'
 	 when cost between 100 and 500 then '100-500'
-     when cost between 500 and 1000 then '500-1000'
+     when cost between 501 and 1000 then '501-1000'
      else 'Above 1000'
 end as cost_range
 from dim_products
