@@ -437,9 +437,13 @@ Sales-Analysis-Project/
 │   ├── 01_data_cleaning.sql
 │   ├── 02_data_validation.sql
 │   ├── 03_eda.sql
-│   ├── 04_trend_analysis.sql
-│   ├── 05_customer_report.sql
-│   └── 06_product_report.sql
+│   ├── 04_time_trend_analysis.sql
+│   ├── 05_performance_analysis.sql
+│   ├── 06_data_segmentation.sql
+│   ├── 07_part_to_whole_proportion_analysis.sql
+│   ├── 08_product_report.sql
+│   ├── 09_customer_report.sql
+│   └── 10_customer_behaviour.sql
 │
 ├── Excel/
 │   ├── sales_analysis_excel_workbook.xlsx
@@ -450,9 +454,6 @@ Sales-Analysis-Project/
 │   ├── executive_sales_overview.png
 │   ├── product_order_deep_dive.png
 │   └── customer_analysis_dashboard.png
-│
-├── Insights/
-│   └── key_insights.md
 │
 ├── data_dictionary.md
 │
